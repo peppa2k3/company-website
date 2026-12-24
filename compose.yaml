@@ -1,0 +1,19 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        SITE_URL: ${SITE_URL:-http://localhost:3000}
+        SITE_INDEXABLE: ${SITE_INDEXABLE:-false}
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      TRUST_PROXY_IP: ${TRUST_PROXY_IP:-false}
+    volumes:
+      - contact-data:/app/data
+      - contact-backups:/app/backups
+    restart: unless-stopped
+    init: true
+volumes:
+  contact-data:
+  contact-backups:

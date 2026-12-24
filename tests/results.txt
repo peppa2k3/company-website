@@ -1,0 +1,14 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> vinfiber-industrial-web@1.0.0 test:e2e
+> node tests/smoke.mjs
+
+PASS: root redirect, 48 localized SSG URLs, canonical, hreflang, OG, HTML lang, sitemap, robots and 404
+PASS: desktop, brand images, product links, product JSON-LD, language switch on same detail
+PASS: mobile 320/390/768, menu, contact UI, SQLite persistence, input validation, CSRF origin, honeypot, size limit and rate limit
+RESULT: 3 end-to-end groups passed, 48 public routes verified, zero JavaScript page errors
+npm notice
+npm notice New major version of npm available! 11.21.3 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
