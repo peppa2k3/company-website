@@ -15,7 +15,7 @@ test('production routes, SEO policy, contact storage, restart and restored backu
  const probe=createServer();probe.listen(0,'127.0.0.1');await once(probe,'listening');const port=probe.address().port;await new Promise(r=>probe.close(r));
  const base='http://127.0.0.1:'+port,policy=seoPolicy(process.env.SITE_URL,process.env.SITE_INDEXABLE);
  let proc;
- const env={...process.env,SITE_URL:base,DATA_DIR:data,BACKUP_DIR:backup,TRUST_PROXY_IP:'false',NEXT_TELEMETRY_DISABLED:'1'};
+ const env={...process.env,SITE_URL:base,DATA_DIR:data,BACKUP_DIR:backup,TRUST_PROXY_IP:'true',NEXT_TELEMETRY_DISABLED:'1'};
  async function start(dir){
   proc=spawn(process.execPath,[resolve('node_modules/next/dist/bin/next'),'start','--hostname','127.0.0.1','--port',String(port)],{env:{...env,DATA_DIR:dir},stdio:'ignore'});
   for(let i=0;i<80;i++){if(proc.exitCode!==null)throw Error('Next exited prematurely');try{if((await fetch(base+'/vi',{signal:AbortSignal.timeout(1000)})).ok)return;}catch{}await wait(200);}
@@ -39,6 +39,13 @@ test('production routes, SEO policy, contact storage, restart and restored backu
   assert.equal((await send(payload)).status,201);
   assert.equal((await send({...payload,website:'bot'})).status,201);
   assert.equal(cli('inquiries').length,1);
+  const native={method:'POST',body:new URLSearchParams(payload)};
+  assert.equal((await fetch(base+'/api/contact',native)).status,403);
+  assert.equal((await fetch(base+'/api/contact',{...native,headers:{Origin:'https://foreign.example.test'}})).status,403);
+  const fixture={...payload,website:'fixture'};
+  for(let i=0;i<8;i++) assert.equal((await send(fixture,{'X-Real-IP':'192.0.2.1'})).status,201);
+  assert.equal((await send(fixture,{'X-Real-IP':'192.0.2.1'})).status,429);
+  assert.equal((await send(fixture,{'X-Real-IP':'192.0.2.2'})).status,201);
   const b=cli('backup');assert.equal(b.integrity,'ok');assert.equal(b.inquiries,1);
   await stop();await start(data);assert.equal(cli('inquiries')[0].email,payload.email);
   await stop();mkdirSync(restored);copyFileSync(b.file,join(restored,'contact.sqlite'));

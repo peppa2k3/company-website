@@ -15,7 +15,7 @@ const base='http://127.0.0.1:'+port,canonical=new URL(process.env.SITE_URL||'htt
 const dir=mkdtempSync(join(tmpdir(),'industrial-web-test-'));
 // The prebuilt HTML retains the canonical build domain. The API's runtime allowed
 // origin is set to the isolated test server so the browser form is same-origin.
-const env={...process.env,SITE_URL:base,DATA_DIR:dir,NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,SITE_URL:base,TRUST_PROXY_IP:'false',DATA_DIR:dir,NEXT_TELEMETRY_DISABLED:'1'};
 const processServer=spawn(process.execPath,[resolve('node_modules/next/dist/bin/next'),'start','--hostname','127.0.0.1','--port',String(port)],{env,stdio:['ignore','pipe','pipe']});
 let logs='';processServer.stdout.on('data',x=>logs+=x);processServer.stderr.on('data',x=>logs+=x);
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
@@ -37,7 +37,12 @@ try{
    assert.ok(html.includes('rel="canonical" href="'+loc+'"'),path+' canonical');
    assert.ok(html.includes('property="og:title"'),path+' OG');
  }
- assert.equal((await fetch(base+'/vi/khong-ton-tai')).status,404);
+ for(const [lang,title] of [['vi','Không tìm thấy trang'],['en','Page not found'],['zh','找不到页面']]){
+   const missing=await fetch(base+'/'+lang+'/missing');
+   assert.equal(missing.status,404);
+   const html=await missing.text();
+   assert.ok(html.includes(title) && html.includes('href="/'+lang+'"'),lang+' 404 navigation');
+ }
  assert.equal((await fetch(base+'/vi/san-pham/missing')).status,404);
  const robots=await (await fetch(base+'/robots.txt')).text();
  const indexable=seoPolicy(process.env.SITE_URL,process.env.SITE_INDEXABLE).indexable;
@@ -80,10 +85,29 @@ try{
  await mobile.locator('input[name=company]').fill('Doanh nghiệp mẫu');
  await mobile.locator('textarea[name=message]').fill('Đây là yêu cầu thử nghiệm không gửi email.');
  await mobile.getByRole('button',{name:'Gửi yêu cầu'}).click();await mobile.getByText('Đã lưu yêu cầu. Cảm ơn bạn!').waitFor();
+ await mobile.locator('input[name=name]').fill('Next enquiry');
+ assert.equal(await mobile.locator('.notice').count(),0);
+ await mobile.locator('.mobile-nav summary').click();
+ await mobile.locator('.mobile-nav nav a[aria-current]').click();
+ assert.equal(await mobile.locator('.mobile-nav').getAttribute('open'),null);
  assert.deepEqual(errors,[]);
  const sql=new DatabaseSync(join(dir,'contact.sqlite'),{readOnly:true});
  assert.equal(sql.prepare('select count(*) as total from inquiries').get().total,1);
  assert.equal(sql.prepare('select email from inquiries').get().email,'fixture@example.com');
+ const native=await browser.newPage({javaScriptEnabled:false});
+ await native.goto(base+'/zh/contact');
+ await native.fill('[name=name]','Native test');
+ await native.fill('[name=email]','native@example.com');
+ await native.fill('[name=message]','测试'.repeat(1500));
+ const [result]=await Promise.all([
+   native.waitForResponse(r=>r.url()===base+'/api/contact' && r.request().method()==='POST'),
+   native.click('button[type=submit]')
+ ]);
+ assert.equal(result.status(),201);
+ assert.equal(native.url(),base+'/api/contact');
+ assert.match(await native.innerText('body'),/咨询已保存/);
+ assert.deepEqual({...sql.prepare('select locale,length(message) as n from inquiries where email=?').get('native@example.com')},{locale:'zh',n:3000});
+ await native.close();
  const send=async (body,extra={})=>fetch(base+'/api/contact',{method:'POST',headers:{'Content-Type':'application/json',...extra},body:JSON.stringify(body)});
  const valid={name:'Test user',email:'fixture@example.com',company:'',message:'Placeholder test message',lang:'vi'};
  assert.equal((await send({...valid,email:'bad'})).status,400);
@@ -92,10 +116,19 @@ try{
  assert.equal((await send({...valid,website:'automated-form'})).status,201);
  assert.equal((await send({...valid,message:'a'.repeat(16000)})).status,413);
  assert.equal((await fetch(base+'/api/contact')).status,405);
- let limited=false;
- for(let i=0;i<12;i++){const r=await send({...valid,website:'bot'});if(r.status===429){limited=true;break;}}
- assert.ok(limited);
- assert.equal(sql.prepare('select count(*) as total from inquiries').get().total,1);sql.close();
+ assert.equal(sql.prepare('select count(*) as total from inquiries').get().total,2);
+ // Five submissions above count toward the shared 60-request window.
+ for(let i=5;i<60;i++) assert.equal((await send({...valid,website:'bot'})).status,201);
+ const limited=await send(valid);
+ assert.equal(limited.status,429);
+ assert.equal(limited.headers.get('retry-after'),'60');
+ await mobile.fill('[name=email]','limit@example.com');
+ await mobile.fill('[name=message]','Test rate limiting');
+ await mobile.click('button[type=submit]');
+ await mobile.getByText(/Đã đạt giới hạn gửi/).waitFor();
+ assert.equal(await mobile.inputValue('[name=message]'),'Test rate limiting');
+ assert.deepEqual(errors,[]);
+ assert.equal(sql.prepare('select count(*) as total from inquiries').get().total,2);sql.close();
  console.log('PASS: mobile 320/390/768, menu, contact UI, SQLite persistence, input validation, CSRF origin, honeypot, size limit and rate limit');
  console.log('RESULT: 3 end-to-end groups passed, 48 public routes verified, zero JavaScript page errors');
 }catch(e){console.error(e);console.error(logs.slice(-3000));process.exitCode=1}

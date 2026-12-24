@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next';
 const config: NextConfig = {
+  experimental:{globalNotFound:true},
   poweredByHeader:false,
   devIndicators:false,
   images:{formats:['image/avif','image/webp'],qualities:[75,80,85]},

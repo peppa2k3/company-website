@@ -9,7 +9,7 @@ VINA FIBER là tên minh họa, không phải website chính thức của Billio
 - Node.js 24+, Next.js 16.5.3 App Router, React 19.3.1, TypeScript.
 - 48 URL nội dung public được tạo HTML tĩnh lúc build (SSG): 3 ngôn ngữ Việt, English, 中文; trang chủ, 8 mục chính, 4 trang chi tiết sản phẩm và 3 bài tin cho mỗi ngôn ngữ.
 - API contact chạy server Node, lưu SQLite, validate dữ liệu, giới hạn kích thước, honeypot, rate limit và kiểm tra Origin. Không gửi email, không public dữ liệu liên hệ.
-- Responsive CSS thuần, không tải thư viện giao diện nặng; hình minh họa WebP và next/image tối ưu kích cỡ/phân phối. JavaScript tương tác giới hạn chủ yếu ở form liên hệ; menu mobile dùng details.
+- Responsive CSS thuần, không tải thư viện giao diện nặng; hình minh họa WebP và next/image tối ưu kích cỡ/phân phối. JavaScript tương tác giới hạn chủ yếu ở form liên hệ; menu mobile dùng details và tự đóng khi chọn liên kết. Khi JavaScript không hoạt động, form gửi POST trực tiếp với Origin cùng nguồn và nhận trang phản hồi bằng ngôn ngữ đã chọn.
 - SEO: nội dung server-rendered, title/description riêng, canonical, hreflang vi-VN/en/zh-CN/x-default, Open Graph/Twitter, sitemap.xml, robots.txt, JSON-LD Organization, Product, Article, BreadcrumbList. Không tạo rating, giá bán, chứng nhận hoặc số liệu doanh nghiệp chưa xác nhận.
 
 ## Chạy thử trên Windows/macOS/Linux
@@ -57,7 +57,7 @@ npm run start
 
 SITE_URL phải đúng **trước khi build**, vì metadata và sitemap được tạo cùng HTML. Trong chế độ localhost, metadata mặc định noindex để không index website mẫu. Với HTTPS staging hoặc demo, mặc định vẫn noindex, không quảng bá sitemap qua robots.txt. Sau khi kiểm tra nội dung chính thức và domain, đặt `SITE_INDEXABLE=true` trước khi build; chỉ origin HTTPS hợp lệ, không phải địa chỉ local/test/example, mới được bật index. Robots.txt cho crawler đọc meta noindex của preview; đây không phải cơ chế kiểm soát truy cập. Preview riêng tư phải có xác thực hoặc giới hạn mạng.
 
-Triển khai Node.js sau reverse proxy HTTPS (Nginx/Caddy hoặc nền tảng Node server có ổ đĩa persistent). Không expose database. Set TRUST_PROXY_IP=true chỉ khi reverse proxy của bạn xóa header x-real-ip từ client và ghi lại IP thật. Mặc định limiter toàn bộ API tại một instance bảo vệ demo; production nên áp dụng rate limit theo IP ở gateway và chống spam phù hợp. SQLite phù hợp một instance; nhiều instance/hạ tầng serverless dùng database chung hoặc managed PostgreSQL. Bảo mật bằng HTTPS, cập nhật dependency, định kỳ backup/rotate log, chính sách dữ liệu liên hệ và lưu giữ/xóa thông tin đúng quy định.
+Triển khai Node.js sau reverse proxy HTTPS (Nginx/Caddy hoặc nền tảng Node server có ổ đĩa persistent). Không expose database. Set TRUST_PROXY_IP=true chỉ khi reverse proxy của bạn xóa header x-real-ip từ client và ghi lại IP thật. API liên hệ giới hạn 8 lượt/phút cho mỗi IP hợp lệ từ proxy tin cậy. Khi không có IP tin cậy, các khách dùng chung 60 lượt/phút trên mỗi tiến trình. Khi vượt giới hạn, API trả 429 và Retry-After. Trong production nên áp dụng rate limit theo IP ở gateway và chống spam phù hợp. SQLite phù hợp một instance; nhiều instance/hạ tầng serverless dùng database chung hoặc managed PostgreSQL. Bảo mật bằng HTTPS, cập nhật dependency, định kỳ backup/rotate log, chính sách dữ liệu liên hệ và lưu giữ/xóa thông tin đúng quy định.
 
 Sau khi có domain thật: kiểm tra canonical, hreflang, sitemap.xml và robots.txt; đăng ký Sitemap tại Google Search Console; thêm ảnh, mô tả và nội dung công ty chính xác. Không cam kết thứ hạng hay điểm Lighthouse khi chưa đo trên hosting thật.
 
@@ -82,6 +82,8 @@ docker compose ps
 ```
 
 Để đổi domain hoặc bật SEO, đặt SITE_URL và SITE_INDEXABLE trong `.env` dành cho Compose rồi build lại. Không chạy `docker compose down -v` nếu muốn giữ dữ liệu. Sao lưu bản backup ra nơi độc lập ngoài container/volume. Healthcheck kiểm tra HTTP của trang chủ, không xác nhận database vẫn ghi được; cần gửi một yêu cầu thử nghiệm và kiểm tra sau khi restart.
+
+Trang 404 chung dùng tính năng thử nghiệm globalNotFound của Next.js, hiển thị liên kết về trang chủ cả ba ngôn ngữ. Kiểm tra lại khi nâng cấp Next.js.
 
 ## Kiểm thử
 
