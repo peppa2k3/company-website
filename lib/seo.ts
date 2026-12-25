@@ -1,7 +1,7 @@
 import type {Metadata} from 'next';
 import {locales, site, tr, pathFor, navLabels, type Locale, type Section} from './content';
 import {seoPolicy} from './seo-policy';
-export const {origin,indexable}=seoPolicy(process.env.SITE_URL,process.env.SITE_INDEXABLE);
+export const {origin,indexable}=seoPolicy(process.env.BUILD_SITE_URL,process.env.BUILD_SITE_INDEXABLE);
 const localeTags:Record<Locale,string>={vi:'vi-VN',en:'en',zh:'zh-CN'};
 const ogLocales:Record<Locale,string>={vi:'vi_VN',en:'en_US',zh:'zh_CN'};
 export function metadata(lang:Locale,title:string,description:string,section?:Section,slug?:string):Metadata {

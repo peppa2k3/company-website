@@ -6,3 +6,7 @@
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 html[lang='zh-CN'] body{font-family:'Microsoft YaHei','PingFang SC','Noto Sans CJK SC',Arial,sans-serif}
+
+.vacancy {padding: 2rem 0; border-top: 1px solid var(--line)}
+.vacancy p {white-space: pre-line; margin: 1rem 0}
+main {overflow-wrap: anywhere}

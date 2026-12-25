@@ -1,33 +1,9 @@
 import {NextResponse} from 'next/server';
-import {DatabaseSync} from 'node:sqlite';
-import {mkdirSync} from 'node:fs';
-import {resolve, join} from 'node:path';
+import {database} from '@/lib/database';
 import {isIP} from 'node:net';
 import {isLocale, pathFor, text, tr, type Locale} from '@/lib/content';
 
 export const runtime = 'nodejs';
-let db: DatabaseSync | undefined;
-
-function database() {
-  if (db) return db;
-  const dir = resolve(/*turbopackIgnore: true*/ process.env.DATA_DIR || './data');
-  mkdirSync(dir, {recursive:true, mode:0o700});
-  const connection = new DatabaseSync(join(dir,'contact.sqlite'));
-  try {
-    connection.exec(`PRAGMA journal_mode=WAL;
-      CREATE TABLE IF NOT EXISTS inquiries(
-        id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL,
-        company TEXT NOT NULL, message TEXT NOT NULL, locale TEXT NOT NULL,
-        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-      );`);
-    db = connection;
-    return connection;
-  } catch (error) {
-    connection.close();
-    throw error;
-  }
-}
-
 const attempts = new Map<string,{count:number,expires:number}>();
 function rateLimit(request: Request) {
   const now = Date.now();

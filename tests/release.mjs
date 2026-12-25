@@ -15,7 +15,7 @@ test('production routes, SEO policy, contact storage, restart and restored backu
  const probe=createServer();probe.listen(0,'127.0.0.1');await once(probe,'listening');const port=probe.address().port;await new Promise(r=>probe.close(r));
  const base='http://127.0.0.1:'+port,policy=seoPolicy(process.env.SITE_URL,process.env.SITE_INDEXABLE);
  let proc;
- const env={...process.env,SITE_URL:base,DATA_DIR:data,BACKUP_DIR:backup,TRUST_PROXY_IP:'true',NEXT_TELEMETRY_DISABLED:'1'};
+ const env={...process.env,SITE_URL:base,CMS_ADMIN_TOKEN:'',DATA_DIR:data,BACKUP_DIR:backup,TRUST_PROXY_IP:'true',NEXT_TELEMETRY_DISABLED:'1'};
  async function start(dir){
   proc=spawn(process.execPath,[resolve('node_modules/next/dist/bin/next'),'start','--hostname','127.0.0.1','--port',String(port)],{env:{...env,DATA_DIR:dir},stdio:'ignore'});
   for(let i=0;i<80;i++){if(proc.exitCode!==null)throw Error('Next exited prematurely');try{if((await fetch(base+'/vi',{signal:AbortSignal.timeout(1000)})).ok)return;}catch{}await wait(200);}
@@ -27,6 +27,8 @@ test('production routes, SEO policy, contact storage, restart and restored backu
  const send=(body,extra={})=>fetch(base+'/api/contact',{method:'POST',headers:{'Content-Type':'application/json',Origin:base,...extra},body:JSON.stringify(body)});
  try{
   await start(data);
+  const admin=await (await fetch(base+'/admin')).text();
+  assert.ok(admin.includes('chưa được bật') && !admin.includes('name="token"'));
   const robots=await (await fetch(base+'/robots.txt')).text();
   assert.equal(robots.includes(policy.origin+'/sitemap.xml'),policy.indexable);
   assert.match(robots,/Disallow: \/api\//);

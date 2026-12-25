@@ -50,7 +50,7 @@ try{
  assert.ok(robots.includes('Disallow: /api/'));
  const home=await (await fetch(base+'/vi')).text();
  assert.ok(home.includes(indexable?'index, follow':'noindex, nofollow'));
- console.log('PASS: root redirect, 48 localized SSG URLs, canonical, hreflang, OG, HTML lang, sitemap, robots and 404');
+ console.log('PASS: root redirect, 48 localized SSR URLs, canonical, hreflang, OG, HTML lang, sitemap, robots and 404');
  const opts={headless:true,...(process.env.BROWSER_EXE?{executablePath:process.env.BROWSER_EXE,args:['--no-sandbox','--disable-dev-shm-usage','--no-zygote','--disable-gpu']}:{})};
  browser=await chromium.launch(opts);
  const desktop=await browser.newPage({viewport:{width:1440,height:960}});

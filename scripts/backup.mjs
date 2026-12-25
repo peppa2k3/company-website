@@ -13,8 +13,12 @@ try {
  const db=new DatabaseSync(source,{readOnly:true});
  try {await backup(db,target);} finally {db.close();}
  chmodSync(target,0o600);
- const check=new DatabaseSync(target,{readOnly:true});
+ const check=new DatabaseSync(target);
  try {
+  // Restoring a backup must never reactivate an old administrator session.
+  if(check.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cms_sessions'").get()){
+   check.exec('DELETE FROM cms_sessions; PRAGMA wal_checkpoint(TRUNCATE);');
+  }
   const result=check.prepare('PRAGMA integrity_check').all();
   if(result.length!==1||result[0].integrity_check!=='ok')throw new Error('Backup integrity check failed');
   const {total}=check.prepare('SELECT count(*) AS total FROM inquiries').get();
