@@ -1,0 +1,67 @@
+name: Company demo certified image
+on:
+  push:
+    branches: [deploy/company-demo]
+    paths: [Dockerfile.company, '.github/workflows/company-demo.yml', 'app/**', 'components/**', 'lib/**', 'package*.json', 'scripts/**', 'tests/**', 'public/**']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SITE_URL: https://company.techreview.io.vn
+      SITE_INDEXABLE: 'false'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm run test:ops && npm run typecheck && npm run build && npm run test:release
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e && npm run test:cms
+      - name: Exercise actual Docker image with isolated SQLite volume
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          docker build -f Dockerfile.company -t company-ci:local .
+          docker volume create company-ci-data >/dev/null
+          docker run -d --name company-ci --memory=384m --cpus=.5 --pids-limit=128 -p 127.0.0.1:19300:3000 -v company-ci-data:/app/data company-ci:local >/dev/null
+          trap 'docker rm -f company-ci >/dev/null 2>&1 || true; docker volume rm company-ci-data >/dev/null 2>&1 || true' EXIT
+          for i in $(seq 1 60); do if curl -fsS http://127.0.0.1:19300/vi >/tmp/company-ci.html; then break; fi; sleep 2; done
+          grep -q 'https://company.techreview.io.vn/vi' /tmp/company-ci.html
+          grep -q 'noindex' /tmp/company-ci.html
+          for locale in en zh; do curl -fsS "http://127.0.0.1:19300/$locale" >/dev/null; done
+          docker exec company-ci node -e "require('fs').accessSync('/app/data',require('fs').constants.W_OK)"
+          docker restart company-ci >/dev/null
+          for i in $(seq 1 60); do if curl -fsS http://127.0.0.1:19300/vi >/dev/null; then exit 0; fi; sleep 2; done
+          exit 1
+  publish:
+    needs: verify
+    permissions:
+      contents: read
+      packages: write
+    uses: peppa2k3/infra-deploy/.github/workflows/build-image.yml@a8e19bb47a7208950d1e11dfab6aeb8e3b6fd4c7
+    with:
+      image: ghcr.io/peppa2k3/company-website
+      dockerfile: Dockerfile.company
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - env:
+          IMAGE: ${{ needs.publish.outputs.image_ref }}
+          SOURCE: ${{ needs.publish.outputs.source_sha }}
+        run: |
+          python3 - <<'PY'
+          import os,re,json
+          assert os.environ['GITHUB_SHA']==os.environ['SOURCE']
+          assert re.fullmatch(r'ghcr\.io/peppa2k3/company-website@sha256:[a-f0-9]{64}',os.environ['IMAGE'])
+          print('Verified company release: '+json.dumps({'source':os.environ['SOURCE'],'image':os.environ['IMAGE']}))
+          PY
