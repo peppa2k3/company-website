@@ -1,3 +1,6 @@
+@import '@fontsource/be-vietnam-pro/400.css';
+@import '@fontsource/be-vietnam-pro/600.css';
+@import '@fontsource/be-vietnam-pro/700.css';
 * {
   box-sizing: border-box;
 }
@@ -6,13 +9,13 @@ body {
   background: #f2f4f8;
   color: #16243c;
   font:
-    16px/1.5 system-ui,
+    15px/1.6 "Be Vietnam Pro", system-ui,
     sans-serif;
 }
 main {
   max-width: 980px;
-  margin: 0 auto 80px;
-  padding: 0 20px;
+  margin: 0 auto 16px;
+  padding: 0 16px;
 }
 header,
 nav,
@@ -21,13 +24,13 @@ article,
 .actions {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 16px;
   flex-wrap: wrap;
 }
 header,
 .row,
 nav {
-  padding: 20px 0;
+  padding: 16px 0;
 }
 header strong,
 article div,
@@ -37,7 +40,7 @@ article div,
 strong,
 a,
 button {
-  font-weight: 650;
+  font-weight: 700;
 }
 strong,
 [aria-current],
@@ -56,7 +59,7 @@ article {
   border-bottom: 1px solid #e0e5ec;
 }
 article {
-  padding: 18px 0;
+  padding: 12px 0;
 }
 article:last-child {
   border: 0;
@@ -79,15 +82,15 @@ small {
   background: white;
   border: 1px solid #dfe5ee;
   border-radius: 14px;
-  padding: clamp(16px, 4vw, 36px);
+  padding: 16px;
   box-shadow: 0 8px 30px #16243c06;
 }
 .login {
   max-width: 440px;
-  margin: 12vh auto;
+  margin: 16px auto;
 }
 .login button {
-  margin: 4px 0 22px;
+  margin: 4px 0 16px;
 }
 fieldset {
   border: none;
@@ -98,7 +101,7 @@ fieldset {
 label {
   display: block;
   font-weight: 600;
-  margin: 16px 0;
+  margin: 12px 0;
 }
 input,
 textarea,
@@ -144,11 +147,11 @@ button,
 }
 h1 {
   font-size: 1.7rem;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.018em;
 }
 h2 {
   font-size: 1.2rem;
-  margin-top: 32px;
+  margin-top: 16px;
   border-bottom: 1px solid #dde3eb;
   padding-bottom: 12px;
 }
@@ -174,7 +177,7 @@ h2 {
     font-size: 14px;
   }
   .login {
-    margin: 6vh 12px;
+    margin: 16px 12px;
   }
   article img {
     width: 48px;

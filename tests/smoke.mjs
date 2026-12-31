@@ -60,6 +60,32 @@ try{
  assert.equal(await desktop.locator('h1').count(),1);
  assert.ok(await desktop.locator('.hero img').evaluate(img=>img.complete&&img.naturalWidth>0));
  assert.equal(await desktop.locator('.product-card').count(),4);
+ await desktop.evaluate(()=>document.fonts.ready);
+ const visual=await desktop.evaluate(async()=>{
+   const font='Be Vietnam Pro';
+   const loaded=await document.fonts.load('700 20px "'+font+'"','Tiếng Việt: Ắ ề ỗ ự Đ');
+   const boxes=[...document.querySelectorAll('.section, .culture-band, .contact-cta')].map(e=>[parseFloat(getComputedStyle(e).paddingTop),parseFloat(getComputedStyle(e).paddingBottom)]);
+   const gaps=[...document.querySelectorAll('.about-grid,.product-grid,.features-grid,.culture-grid,.news-grid')].map(e=>parseFloat(getComputedStyle(e).gap));
+   return {font:getComputedStyle(document.body).fontFamily,loaded:loaded.length,boxes,gaps,hero:document.querySelector('.hero').getBoundingClientRect().height};
+ });
+ assert.match(visual.font,/Be Vietnam Pro/);
+ assert.ok(visual.loaded>0,'Vietnamese font loaded');
+ assert.ok(visual.boxes.flat().every(n=>n<=16),'section padding max 16px');
+ assert.ok(visual.gaps.every(n=>n<=16),'grid gap max 16px');
+ assert.ok(visual.hero<=420,'compact desktop hero');
+ assert.equal(await desktop.locator('.news-card').count(),3);
+ for(const lang of ['vi','en','zh']){
+   const p=await browser.newPage({viewport:{width:1440,height:900}});
+   await p.goto(base+'/'+lang);
+   for(const width of [320,390,768,1101,1280,1440]){
+     await p.setViewportSize({width,height:900});
+     await p.evaluate(()=>document.fonts.ready);
+     assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),lang+' layout overflow '+width);
+   }
+   await p.close();
+ }
+ console.log('PASS: self-hosted Vietnamese typeface, <=16px section/grid spacing, compact hero, 18 responsive locale widths');
+
  if(process.env.SCREENSHOT_DIR){mkdirSync(process.env.SCREENSHOT_DIR,{recursive:true});await desktop.screenshot({path:join(process.env.SCREENSHOT_DIR,'industrial-home.png'),fullPage:true});}
  await desktop.locator('.product-card').first().getByRole('link',{name:'Sợi polyester POY',exact:true}).last().click();
  await desktop.waitForURL('**/vi/san-pham/poy');
@@ -78,7 +104,12 @@ try{
  await mobile.goto(base+'/vi',{waitUntil:'networkidle'});
  for(const w of [320,390,768]){await mobile.setViewportSize({width:w,height:844});assert.ok(await mobile.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'overflow '+w);}
  await mobile.setViewportSize({width:390,height:844});
- if(process.env.SCREENSHOT_DIR)await mobile.screenshot({path:join(process.env.SCREENSHOT_DIR,'industrial-mobile.png'),fullPage:true});
+ assert.equal(await mobile.locator('.quick-number').last().evaluate(e=>getComputedStyle(e).whiteSpace),'nowrap');
+ if(process.env.SCREENSHOT_DIR){
+   await mobile.locator('main img').evaluateAll(imgs=>{imgs.forEach(img=>img.loading='eager');});
+   await mobile.evaluate(()=>Promise.all([...document.querySelectorAll('main img')].map(img=>img.decode().catch(()=>{}))));
+   await mobile.screenshot({path:join(process.env.SCREENSHOT_DIR,'industrial-mobile.png'),fullPage:true});
+ }
  await mobile.locator('.mobile-nav summary').click();await mobile.locator('.mobile-nav nav').getByRole('link',{name:'Liên hệ',exact:true}).click();await mobile.waitForURL('**/vi/lien-he');
  await mobile.locator('input[name=name]').fill('Kiểm thử');
  await mobile.locator('input[name=email]').fill('fixture@example.com');

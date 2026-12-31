@@ -17,10 +17,11 @@ export default async function Detail({params}:Props){const {lang,section,slug}=a
  const {products,articles}=published();
  if(key==='products'){
   const p=products.find(x=>x.slug===slug);if(!p)notFound();
+  const related=products.filter(x=>x.slug!==slug).slice(0,3);
   const data={'@context':'https://schema.org','@type':'Product',name:tr(p.name,lang),description:tr(p.summary,lang),image:origin+p.image,brand:{'@type':'Brand',name:site.name},url:origin+pathFor(lang,'products',slug)};
   return <Shell lang={lang} section="products" slug={slug}><script type="application/ld+json" dangerouslySetInnerHTML={{__html:jsonld(data)}}/><PageHero lang={lang} section="products" title={tr(p.name,lang)} description={tr(p.summary,lang)} detail slug={slug}/>
   <section className="section container detail-grid"><div className="detail-image"><Image src={p.image} alt={tr(p.name,lang)+' '+tr(label('minh họa','illustration','示意图'),lang)} fill sizes="(max-width:800px) 95vw,48vw" quality={85}/></div><div><Eyebrow>{p.code}</Eyebrow><h2>{tr(text.productSpecs,lang)}</h2><ul className="bullet-list">{tr(p.body,lang).split("\n").map((f,i)=><li key={i}>{f}</li>)}</ul><p>{tr(label('Thông tin kỹ thuật trên website mang tính giới thiệu. Liên hệ để xác nhận tiêu chuẩn, quy cách, chứng từ và khả năng cung cấp.','Technical information is illustrative. Enquire to confirm standards, specifications, documentation and availability.','技术信息仅供介绍。请联系确认标准、规格、文件及供应能力。'),lang)}</p><ButtonLink href={pathFor(lang,'contact')}>{tr(text.contact,lang)}</ButtonLink></div></section>
-  <section className="section section-light"><div className="container"><h2 className="related-title">{tr(text.related,lang)}</h2><div className="related-grid">{products.filter(x=>x.slug!==slug).map(x=><ProductCard key={x.slug} lang={lang} product={x}/>)}</div></div></section><CTA lang={lang}/></Shell>;
+  {related.length>0&&<section className="section section-light"><div className="container"><h2 className="related-title">{tr(text.related,lang)}</h2><div className="related-grid">{related.map(x=><ProductCard key={x.slug} lang={lang} product={x}/>)}</div></div></section>}<CTA lang={lang}/></Shell>;
  }
  if(key==='news'){
   const a=articles.find(x=>x.slug===slug);if(!a)notFound();

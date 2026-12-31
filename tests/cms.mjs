@@ -84,6 +84,11 @@ try {
   await click('draft', stale);
   await stale.getByText(/bản ghi đã thay đổi/).waitFor();
   await stale.close();
+  await page.goto(base + '/vi');
+  assert.equal(await page.locator('.news-card').count(),3);
+  assert.ok((await page.locator('.news-card').allTextContents()).some(t=>t.includes('CMS title vi')));
+  await page.goto(base + '/vi/tin-tuc');
+  assert.equal(await page.locator('.news-card').count(),4);
   const xml = await html('/sitemap.xml');
   for (const [lang, path] of [
     ['vi', 'tin-tuc'],
