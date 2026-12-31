@@ -71,7 +71,7 @@ export const text={
  formLimited:label('Đã đạt giới hạn gửi. Vui lòng thử lại sau một phút.','Too many requests. Try again in one minute.','提交次数过多，请一分钟后重试。'),
  formUnavailable:label('Hiện chưa thể lưu yêu cầu. Vui lòng thử lại sau.','Unable to save your enquiry right now. Please try again later.','暂时无法保存咨询，请稍后重试。'),
  formError:label('Chưa gửi được. Vui lòng kiểm tra thông tin hoặc thử lại.','Unable to submit. Please check your details or try again.','未能提交。请检查信息或稍后重试。'),
- formPrivacy:label('Bản mẫu lưu liên hệ trên máy chủ cục bộ; không gửi email hay chuyển dữ liệu ra ngoài.','The demo stores enquiries locally; it does not send emails or transfer information externally.','示范网站将咨询保存在本地服务器，不发送邮件或向外传输信息。'),
+ formPrivacy:label('Thông tin được lưu trên máy chủ để quản trị viên xử lý. Nếu bật thông báo email, thư chỉ chứa mã yêu cầu và liên kết quản trị, không chứa thông tin bạn nhập.','Your enquiry is stored on the server for administrators to process. If email alerts are enabled, they contain only the enquiry ID and admin link, not the information you entered.','咨询信息保存在服务器上供管理员处理。如启用邮件提醒，邮件仅包含咨询编号和管理链接，不包含您输入的信息。'),
  notFound:label('Không tìm thấy trang','Page not found','找不到页面'),
  backHome:label('Về trang chủ','Back to homepage','返回首页'),
 };

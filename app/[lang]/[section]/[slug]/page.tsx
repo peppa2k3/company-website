@@ -1,19 +1,20 @@
 import {published} from '@/lib/catalog';
 import type {Metadata} from 'next';
 import Image from 'next/image';
-import Link from 'next/link';
+import Link from '@/components/navigation-link';
+import {getBranding} from '@/lib/branding';
 import {notFound} from 'next/navigation';
-import {isLocale,sectionFor,site,text,tr,pathFor,navLabels,label,type Locale} from '@/lib/content';
+import {isLocale,sectionFor,text,tr,pathFor,navLabels,label,type Locale} from '@/lib/content';
 import {metadata,jsonld,origin} from '@/lib/seo';
 import {Shell,PageHero,CTA,Eyebrow,ButtonLink,ProductCard,Icon} from '@/components/site';
 type Props={params:Promise<{lang:string;section:string;slug:string}>};
 export async function generateMetadata({params}:Props):Promise<Metadata>{const {lang,section,slug}=await params;if(!isLocale(lang))return {};const key=sectionFor(lang,section);
  const {products,articles}=published();
- if(key==='products'){const p=products.find(x=>x.slug===slug);if(p)return metadata(lang,tr(p.name,lang),tr(p.summary,lang),key,slug);}
- if(key==='news'){const a=articles.find(x=>x.slug===slug);if(a)return metadata(lang,tr(a.title,lang),tr(a.summary,lang),key,slug);}
+ if(key==='products'){const p=products.find(x=>x.slug===slug);if(p)return metadata(lang,tr(p.name,lang),tr(p.summary,lang),key,slug,p.image);}
+ if(key==='news'){const a=articles.find(x=>x.slug===slug);if(a)return metadata(lang,tr(a.title,lang),tr(a.summary,lang),key,slug,a.image);}
  return {title:tr(text.notFound,lang),robots:{index:false,follow:false}};
 }
-export default async function Detail({params}:Props){const {lang,section,slug}=await params;if(!isLocale(lang))notFound();const key=sectionFor(lang,section);
+export default async function Detail({params}:Props){const {lang,section,slug}=await params;if(!isLocale(lang))notFound();const site=getBranding();const key=sectionFor(lang,section);
  const {products,articles}=published();
  if(key==='products'){
   const p=products.find(x=>x.slug===slug);if(!p)notFound();

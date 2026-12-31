@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {createServer} from 'node:net';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {randomBytes} from 'node:crypto';
+import {DatabaseSync} from 'node:sqlite';
+import {chromium} from 'playwright';
+import {setTimeout as delay} from 'node:timers/promises';
+
+const probe=createServer().listen(0,'127.0.0.1');await once(probe,'listening');const port=probe.address().port;await new Promise(r=>probe.close(r));
+const base='http://127.0.0.1:'+port,canonical=new URL(process.env.SITE_URL||'http://localhost:3000').origin;
+const dir=mkdtempSync(join(tmpdir(),'branding-test-')),token=randomBytes(32).toString('hex');
+const db=new DatabaseSync(join(dir,'contact.sqlite'));
+db.exec("CREATE TABLE inquiries(id INTEGER PRIMARY KEY,name TEXT NOT NULL,email TEXT NOT NULL,company TEXT NOT NULL,message TEXT NOT NULL,locale TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP); INSERT INTO inquiries(name,email,company,message,locale) VALUES('Fixture','fixture@example.com','Company','Preserved request','vi');");
+db.close();
+const server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p',String(port)],{env:{...process.env,CMS_ADMIN_TOKEN:token,SITE_URL:base,DATA_DIR:dir,INQUIRY_NOTIFY_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'},stdio:'inherit'});
+let browser;
+try{
+ let ready=false;for(let i=0;i<60;i++){try{if((await fetch(base+'/vi')).ok){ready=true;break;}}catch{}await delay(200);}assert.ok(ready);
+ const unauth=await fetch(base+'/admin/settings',{redirect:'manual'});assert.equal(unauth.status,307);assert.equal(new URL(unauth.headers.get('location'),base).pathname,'/admin');
+ assert.equal((await fetch(base+'/admin/seo',{redirect:'manual'})).status,307);
+ browser=await chromium.launch({executablePath:process.env.BROWSER_EXE,args:['--no-sandbox','--disable-gpu','--disable-dev-shm-usage']});
+ const ctx=await browser.newContext({viewport:{width:1280,height:900}}),page=await ctx.newPage(); const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(base+'/admin');await page.fill('[name=token]',token);await page.click('button[value=login]');await page.getByText('Thương hiệu & banner').waitFor();
+ await page.getByRole('link',{name:'Thương hiệu & banner'}).click();
+ const stale=await ctx.newPage();await stale.goto(base+'/admin/settings');
+ await page.fill('[name=name]','ACME FIXTURE');await page.fill('[name=tagline]','TEST');
+ await page.fill('[name=email]','sales@example.com');await page.fill('[name=hotline]','+84901234567');
+ await page.fill('[name=facebook]','http://example.com/test');await page.click('button:has-text("Lưu cấu hình")');await page.locator('p[role=alert]').waitFor();assert.match(await page.locator('p[role=alert]').innerText(),/HTTPS/);
+ await page.fill('[name=facebook]','https://example.com/test');await page.fill('[name=fullName-vi]','Công ty minh họa ACME');
+ await page.fill('[name=heroTitle-vi]','Thương hiệu thử nghiệm\nMô tả mới');await page.fill('[name=heroTitle-en]','Fixture English');await page.fill('[name=heroTitle-zh]','测试品牌');
+ await page.fill('[name=aboutTitle-vi]','Giới thiệu đã sửa');await page.fill('[name=address-vi]','Địa chỉ kiểm thử');
+ await page.selectOption('[name=homeBanner]','/images/people.webp');
+ await page.setInputFiles('[name=upload-logo]','public/images/pellets.webp');
+ await page.click('button:has-text("Lưu cấu hình")');await page.waitForURL('**/admin/settings?saved=1');await page.locator('p[role=status]').waitFor();
+ // A stale tab cannot overwrite the newer branding.
+ await stale.click('button:has-text("Lưu cấu hình")');await stale.locator('p[role=alert]').waitFor();assert.match(await stale.locator('p[role=alert]').innerText(),/đã thay đổi/);await stale.close();
+ const read=new DatabaseSync(join(dir,'contact.sqlite'),{readOnly:true});
+ const config=JSON.parse(read.prepare("SELECT payload FROM site_configuration WHERE key='branding'").get().payload);
+ assert.match(config.logo,/^\/media\/[a-f0-9]{64}$/);assert.equal((await fetch(base+config.logo)).headers.get('content-type'),'image/webp');
+ assert.equal(read.prepare('SELECT count(*) AS n FROM inquiries').get().n,1);read.close();
+ await page.goto(base+'/vi');assert.match(await page.locator('h1').innerText(),/Thương hiệu thử nghiệm/);
+ assert.match(await page.locator('.brand-word').first().innerText(),/ACME FIXTURE/);
+ assert.ok((await page.locator('.hero img').getAttribute('src')).includes('people.webp'));
+ assert.equal(await page.locator('footer a[href="mailto:sales@example.com"]').count(),1);
+ assert.equal(await page.locator('footer a[href="tel:+84901234567"]').count(),1);
+ assert.equal(await page.locator('footer a[href="https://example.com/test"]').count(),1);
+ assert.ok(await page.locator('.brand-symbol.custom-logo img').first().evaluate(i=>i.complete||i.src.includes('media')));
+ await page.goto(base+'/en');assert.equal(await page.locator('h1').innerText(),'Fixture English');
+ await page.goto(base+'/zh');assert.equal(await page.locator('h1').innerText(),'测试品牌');
+ await page.goto(base+'/vi/lien-he');assert.match(await page.locator('.contact-info').innerText(),/Địa chỉ kiểm thử/);
+ for(const path of ['/vi','/vi/san-pham/poy']){
+   await page.goto(base+'/admin/seo?path='+encodeURIComponent(path));
+   await page.fill('[name=title]','SEO fixture '+path);
+   await page.fill('[name=description]','Mô tả SEO riêng '+path);
+   await page.selectOption('[name=image]','/images/people.webp');
+   await page.click('button:has-text("Lưu SEO")');await page.waitForURL('**&saved=1');
+   await page.goto(base+path);assert.equal(await page.title(),'SEO fixture '+path);
+   assert.equal(await page.locator('meta[name=description]').getAttribute('content'),'Mô tả SEO riêng '+path);
+   assert.equal(await page.locator('meta[property="og:image"]').getAttribute('content'),canonical+'/images/people.webp');
+   assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'),canonical+path);
+   assert.match(await page.locator('meta[name=robots]').getAttribute('content'),/noindex/);
+ }
+ await page.goto(base+'/en');assert.ok(!(await page.title()).includes('SEO fixture'));
+ await page.goto(base+'/admin/seo?path='+encodeURIComponent('/vi'));await page.fill('[name=title]','');await page.fill('[name=description]','');await page.selectOption('[name=image]','');await page.click('button:has-text("Lưu SEO")');await page.waitForURL('**&saved=1');await page.goto(base+'/vi');assert.ok(!(await page.title()).includes('SEO fixture'));
+ assert.deepEqual(errors,[]);
+ console.log('PASS branding login protection, image upload, HTTPS validation, revision conflict, 3 locales, contact links, SEO/OG per route, reset/fallback, canonical/noindex and existing lead preservation');
+}finally{await browser?.close();server.kill('SIGTERM');await Promise.race([once(server,'exit'),delay(3000)]);if(server.exitCode===null&&server.signalCode===null)server.kill('SIGKILL');rmSync(dir,{recursive:true,force:true});}

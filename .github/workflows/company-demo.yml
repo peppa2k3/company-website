@@ -2,7 +2,7 @@ name: Company demo certified image
 on:
   push:
     branches: [deploy/company-demo]
-    paths: [Dockerfile.company, '.github/workflows/company-demo.yml', 'app/**', 'components/**', 'lib/**', 'package*.json', 'scripts/**', 'tests/**', 'public/**']
+    paths: [Dockerfile.company, 'instrumentation.ts', 'next.config.ts', 'proxy.ts', '.github/workflows/company-demo.yml', 'app/**', 'components/**', 'lib/**', 'package*.json', 'scripts/**', 'tests/**', 'public/**']
 permissions:
   contents: read
 jobs:
@@ -24,7 +24,7 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run test:ops && npm run typecheck && npm run build && npm run test:release
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e && npm run test:cms
+      - run: npm run test:e2e && npm run test:cms && npm run test:branding && npm run test:leads && npm run test:navigation
       - name: Exercise actual Docker image with isolated SQLite volume
         shell: bash
         run: |

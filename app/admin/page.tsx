@@ -1,7 +1,8 @@
 import { enabled, signedIn } from '@/lib/session';
 import { blank, kinds, records, type Entry, type Kind } from '@/lib/catalog';
 import { database } from '@/lib/database';
-import { gallery, locales, pathFor, site } from '@/lib/content';
+import { gallery, locales, pathFor } from '@/lib/content';
+import {getBranding} from '@/lib/branding';
 import Form from './form';
 
 const labels = {
@@ -157,6 +158,7 @@ export default async function Admin({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const query = await searchParams;
+  const site=getBranding();
   if (!(await signedIn()))
     return (
       <main className="panel login">
@@ -210,6 +212,9 @@ export default async function Admin({
             {labels[k]}
           </a>
         ))}
+        <a href="/admin/settings">Thương hiệu & banner</a>
+        <a href="/admin/seo">SEO từng trang</a>
+        <a href="/admin/inquiries">Khách hàng</a>
       </nav>
       {selected || query.create === '1' ? (
         <Editor
