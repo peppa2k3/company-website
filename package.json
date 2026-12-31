@@ -15,11 +15,13 @@
     "backup": "node --env-file-if-exists=.env.local scripts/backup.mjs",
     "test:ops": "node --test tests/ops.test.mjs",
     "test:release": "node --test tests/release.mjs",
-    "test:cms": "node tests/cms.mjs"
+    "test:cms": "node tests/cms.mjs",
+    "test:leads": "node --test tests/inquiry-store.test.mjs && node tests/inquiries.mjs"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "6.0.2",
     "next": "16.5.3",
+    "nodemailer": "11.4.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sharp": "0.35.6"

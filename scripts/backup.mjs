@@ -19,6 +19,11 @@ try {
   if(check.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cms_sessions'").get()){
    check.exec('DELETE FROM cms_sessions; PRAGMA wal_checkpoint(TRUNCATE);');
   }
+  // A restored snapshot may contain already-delivered jobs. Require the
+  // administrator to review/requeue pending or active notifications explicitly.
+  if(check.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='inquiry_notification'").get()){
+   check.exec("UPDATE inquiry_notification SET state='disabled',lease_token=NULL,lease_until=NULL,last_error='backup_requires_review' WHERE state IN ('pending','leased'); PRAGMA wal_checkpoint(TRUNCATE);");
+  }
   const result=check.prepare('PRAGMA integrity_check').all();
   if(result.length!==1||result[0].integrity_check!=='ok')throw new Error('Backup integrity check failed');
   const {total}=check.prepare('SELECT count(*) AS total FROM inquiries').get();

@@ -1,5 +1,7 @@
 import {NextResponse} from 'next/server';
 import {database} from '@/lib/database';
+import {insertLead} from '@/lib/inquiry-store';
+import {notificationReady,kickNotifications} from '@/lib/inquiry-notifications';
 import {isIP} from 'node:net';
 import {isLocale, pathFor, text, tr, type Locale} from '@/lib/content';
 
@@ -101,8 +103,10 @@ export async function POST(request:Request) {
       normalized.trim().length < 10 || normalized.length > 3000 ||
       typeof lang !== 'string' || !isLocale(lang)) return reply(400,'invalid_fields');
   try {
-    database().prepare('INSERT INTO inquiries(name,email,company,message,locale) VALUES(?,?,?,?,?)')
-      .run(name.trim(),email.trim(),company.trim(),normalized.trim(),lang);
+    const ready=notificationReady();
+    insertLead(database(),{name:name.trim(),email:email.trim(),company:company.trim(),message:normalized.trim(),locale:lang},ready);
+    // Do not delay or reject acceptance because SMTP is unavailable.
+    if (ready) void kickNotifications();
     return reply(201);
   } catch {
     console.error('Contact storage unavailable');
