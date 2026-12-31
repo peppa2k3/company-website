@@ -1,3 +1,6 @@
+import { Suspense } from 'react';
+import NavigationLoading from '@/components/navigation-loading';
+import '@/components/navigation-loading.css';
 export const dynamic = 'force-dynamic';
 import { notFound } from 'next/navigation';
 import { isLocale } from '@/lib/content';
@@ -14,7 +17,10 @@ export default async function LocaleLayout({
   if (!isLocale(lang)) notFound();
   return (
     <html lang={localeTags[lang]}>
-      <body>{children}</body>
+      <body>
+        <Suspense fallback={null}><NavigationLoading lang={lang} /></Suspense>
+        {children}
+      </body>
     </html>
   );
 }
